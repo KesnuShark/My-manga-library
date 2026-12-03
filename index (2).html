@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Моя библиотека манги</title>
+<style>
+:root{--bg:#f7f6f2;--sf:#fff;--tx:#1d1d1b;--mu:#6d6d67;--bd:#e2e0d8;--ac:#4f46e5;--ac2:#fff;--ok:#16a34a;--tr:#e6e4dc;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--sf:#202020;--tx:#ecebe6;--mu:#a09f98;--bd:#33332f;--ac:#8b85ff;--ac2:#14142b;--ok:#4ade80;--tr:#2c2c29;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151514;--sf:#202020;--tx:#ecebe6;--mu:#a09f98;--bd:#33332f;--ac:#8b85ff;--ac2:#14142b;--ok:#4ade80;--tr:#2c2c29;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);padding:10px 14px 8px;border-bottom:1px solid var(--bd)}
+h1{margin:0 0 8px;font-size:18px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1 small{font-weight:400;color:var(--mu);font-size:13px}
+input,select,button{font:inherit;color:var(--tx)}
+#q{width:100%;padding:9px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf)}
+.row{display:flex;gap:8px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+select{padding:7px 8px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);min-width:0;flex:1}
+.chip{flex:none;padding:5px 11px;border:1px solid var(--bd);border-radius:99px;background:var(--sf);cursor:pointer;font-size:13px;white-space:nowrap}
+.chip.on{background:var(--ac);border-color:var(--ac);color:var(--ac2)}
+.chip i{font-style:normal;opacity:.6;margin-left:4px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--mu);font-size:13px}
+.wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:34vh;overflow:auto}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin-top:8px}
+.names label{font-size:12px;color:var(--mu)}
+.names input{width:100%;padding:5px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--sf)}
+main{padding:14px;max-width:1300px;margin:0 auto}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:14px}
+.card{display:block;color:inherit;text-decoration:none;background:var(--sf);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.card:hover{border-color:var(--ac)}
+.cv{position:relative;aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;color:#fff;overflow:hidden}
+.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.b{position:absolute;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:600;background:rgba(0,0,0,.62);color:#fff}
+.b.t{top:6px;left:6px}.b.r{top:6px;right:6px}.b.l{bottom:6px;left:6px;background:rgba(180,40,40,.85)}
+.in{padding:8px 9px 10px}
+.nm{font-weight:600;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.en{color:var(--mu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.bar{height:5px;border-radius:3px;background:var(--tr);margin-top:8px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--ac)}
+.bar.done span{background:var(--ok)}
+.pg{display:flex;justify-content:space-between;color:var(--mu);font-size:12px;margin-top:4px}
+#more{display:block;margin:22px auto;padding:10px 24px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);cursor:pointer}
+.cv{text-decoration:none}.in{display:block;color:inherit;text-decoration:none}
+.empty{grid-column:1/-1;text-align:center;color:var(--mu);padding:60px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>Моя библиотека <small id="cnt"></small></h1>
+<input id="q" type="search" placeholder="Поиск по названию, жанру, тегу…" autocomplete="off">
+<div class="row" id="types"></div>
+<div class="row"><select id="list"></select><select id="st"></select><select id="sort"></select></div>
+<details><summary>Жанры и названия списков</summary>
+<div class="names"><label>Адрес картинок<input id="imgb" placeholder="https://remanga.org"></label></div>
+<div class="wrap" id="genres"></div>
+<div class="names" id="names"></div>
+</details>
+</header>
+<main><div id="grid"></div><button id="more" hidden>Показать ещё</button></main>
+<script>
+const BASE="https://remanga.org";
+const SK="https://senkuro.com/";
+const PAGE=60;
+let R=[];
+const prep=x=>{const m=x.manga||{},t=m.meta||{};const o={i:m.id,d:m.dir,n:m.name||"",e:t.en||"",m:t.img||"",t:t.type||"Другое",r:t.rating||0,c:t.categories||"",p:x.progress||0,T:x.progress_total||0,l:x.type,a:(x.createDate||"").slice(0,10),u:(x.updateDate||"").slice(0,10),x:m.license?1:0};o.G=t.genres?t.genres.split(", "):[];o.s=o.T>0&&o.p>=o.T?2:o.p>0?1:0;o.h=(o.n+" "+o.e+" "+o.c).toLowerCase();return o};
+const ST=["Не начато","В процессе","Дочитано"];
+const SORTS={upd:["Недавно читал",(a,b)=>b.u.localeCompare(a.u)],add:["Недавно добавлено",(a,b)=>b.a.localeCompare(a.a)],name:["По названию",(a,b)=>a.n.localeCompare(b.n,"ru")],rate:["По рейтингу",(a,b)=>b.r-a.r],prog:["Больше прочитано",(a,b)=>b.p-a.p],left:["Больше осталось",(a,b)=>(b.T-b.p)-(a.T-a.p)],total:["Больше глав",(a,b)=>b.T-a.T]};
+let N={};try{N=JSON.parse(localStorage.getItem("ln")||"{}")}catch(e){}
+let IMG="https://remanga.org";try{IMG=localStorage.getItem("img")||IMG}catch(e){}
+const S={q:"",types:new Set(),list:"",st:"",sort:"upd",genres:new Set(),shown:PAGE};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const count=(arr,f)=>{const m=new Map();arr.forEach(o=>{[].concat(f(o)).forEach(k=>m.set(k,(m.get(k)||0)+1))});return[...m].sort((a,b)=>b[1]-a[1])};
+const lname=id=>N[id]||"Список "+id;
+
+function chips(el,items,set,after){
+  el.innerHTML=items.map(([k,n])=>`<button class="chip${set.has(k)?" on":""}" data-k="${esc(k)}">${esc(k)}<i>${n}</i></button>`).join("");
+  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const k=b.dataset.k;set.has(k)?set.delete(k):set.add(k);b.classList.toggle("on");S.shown=PAGE;draw()};
+}
+function opts(el,list,val){el.innerHTML=list.map(([v,t])=>`<option value="${esc(v)}"${v===val?" selected":""}>${esc(t)}</option>`).join("")}
+function lists(){opts($("list"),[["","Все списки"],...count(R,o=>o.l).map(([id,n])=>[String(id),lname(id)+" · "+n])],S.list)}
+
+function init(){
+  chips($("types"),count(R,o=>o.t),S.types);
+  chips($("genres"),count(R,o=>o.G),S.genres);
+  lists();
+  opts($("st"),[["","Любой статус"],["0",ST[0]],["1",ST[1]],["2",ST[2]]],S.st);
+  opts($("sort"),Object.entries(SORTS).map(([k,v])=>[k,v[0]]),S.sort);
+  $("names").innerHTML=count(R,o=>o.l).map(([id])=>`<label>Список ${id}<input data-id="${id}" value="${esc(N[id]||"")}" placeholder="Название"></label>`).join("");
+  $("names").oninput=e=>{const id=e.target.dataset.id;if(!id)return;const v=e.target.value.trim();v?N[id]=v:delete N[id];try{localStorage.setItem("ln",JSON.stringify(N))}catch(x){}};
+  $("names").onchange=()=>{lists()};
+  $("q").oninput=e=>{S.q=e.target.value.trim().toLowerCase();S.shown=PAGE;draw()};
+  for(const k of["list","st","sort"])$(k).onchange=e=>{S[k]=e.target.value;S.shown=PAGE;draw()};
+  $("imgb").value=IMG;$("imgb").onchange=e=>{IMG=e.target.value.trim().replace(/\/$/,"")||"https://remanga.org";try{localStorage.setItem("img",IMG)}catch(x){}draw()};
+  $("more").onclick=()=>{S.shown+=PAGE;draw()};
+  $("grid").addEventListener("error",e=>{if(e.target.tagName==="IMG")e.target.remove()},true);
+  draw();
+}
+
+function card(o){
+  const pct=o.T>0?Math.min(100,Math.round(o.p/o.T*100)):0;
+  const left=o.T>o.p?"ещё "+(o.T-o.p):(o.s===2?"дочитано":"");
+  const hue=(o.i*47)%360;
+  return `<div class="card" title="${esc(lname(o.l))}">
+<a class="cv" href="${SK}#ml=${encodeURIComponent(JSON.stringify({d:o.d,n:o.n}))}" target="_blank" rel="noopener" style="background:hsl(${hue} 45% 38%)">${esc(o.n.trim().slice(0,1).toUpperCase())}<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${IMG}${esc(o.m)}">
+<span class="b t">${esc(o.t)}</span><span class="b r">★ ${o.r}</span>${o.x?'<span class="b l">Лицензия</span>':""}</a>
+<a class="in" href="${BASE}/manga/${encodeURIComponent(o.d)}" target="_blank" rel="noopener"><div class="nm">${esc(o.n)}</div><div class="en">${esc(o.e)}</div>
+<div class="bar${o.s===2?" done":""}"><span style="width:${pct}%"></span></div>
+<div class="pg"><span>${o.p} / ${o.T||"?"} гл.</span><span>${left}</span></div></a></div>`;
+}
+
+function draw(){
+  const q=S.q;
+  const res=R.filter(o=>(!q||o.h.includes(q))&&(!S.types.size||S.types.has(o.t))&&(!S.list||String(o.l)===S.list)&&(S.st===""||String(o.s)===S.st)&&[...S.genres].every(g=>o.G.includes(g))).sort(SORTS[S.sort][1]);
+  $("cnt").textContent=res.length===R.length?R.length+" тайтлов":res.length+" из "+R.length;
+  $("grid").innerHTML=res.slice(0,S.shown).map(card).join("")||'<div class="empty">Ничего не найдено</div>';
+  $("more").hidden=res.length<=S.shown;
+  $("more").textContent="Показать ещё ("+Math.min(PAGE,res.length-S.shown)+")";
+}
+fetch("bookmarks.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{R=d.map(prep);init()}).catch(()=>{$("cnt").textContent="";$("grid").innerHTML='<div class="empty">Не удалось загрузить bookmarks.json.<br>Положите его в репозиторий рядом с index.html.</div>'});
+</script>
+</body>
+</html>
