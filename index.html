@@ -96,15 +96,14 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const count=(arr,f)=>{const m=new Map();arr.forEach(o=>{[].concat(f(o)).forEach(k=>m.set(k,(m.get(k)||0)+1))});return[...m].sort((a,b)=>b[1]-a[1])};
 
-// ---- импорт закладок на Senkuro (работает вместе с расширением «Моя Библиотека» v1.6+) ----
+// ---- импорт закладок на Senkuro (работает вместе с расширением «Моя Библиотека» v1.5+) ----
 const FOLDERS=["Читать","Манхва LVL 1","Манхва LVL 2"];
 const IM={all:{},res:{},run:null,folder:FOLDERS[0],ext:false,key:""};
 // пометки хранятся отдельно для каждой папки; старый формат (без папок) переносим в одну папку
 const impSplit=(a,f)=>a&&Object.keys(a).some(k=>/^\d+$/.test(k))?{[f||FOLDERS[0]]:a}:(a||{});
 try{const f=localStorage.getItem("impf");if(FOLDERS.includes(f))IM.folder=f;IM.all=impSplit(JSON.parse(localStorage.getItem("imp")||"{}"),f);IM.res=IM.all[IM.folder]||{}}catch(e){}
 let LAST=R;   // что сейчас показано с учётом фильтров
-const addedAny=o=>Object.values(IM.all).some(r=>r&&r[o.i]===1);   // уже в любой папке
-const ims=o=>{const v=IM.res[o.i];return v===1||addedAny(o)?"1":v?"0":"-"};
+const ims=o=>{const v=IM.res[o.i];return v===1?"1":v?"0":"-"};
 const mlPost=(type,o)=>window.postMessage({mlLib:1,type,...o},"*");
 const imAlive=()=>!!(IM.run&&IM.run.run&&Date.now()-IM.run.ts<90000);
 function impOpts(){
@@ -144,8 +143,8 @@ function ask(text,btns){
 }
 async function impStart(){
   if(imAlive()){mlPost("imp-stop");return}
-  if(!IM.ext){alert("Расширение «Моя Библиотека» не отвечает. Обновите его до версии 1.6 (замените папку и нажмите «Обновить» в chrome://extensions), затем откройте библиотеку по адресу из настроек расширения.");return}
-  const f=IM.folder,left=o=>!addedAny(o)&&IM.res[o.i]!==1,all=R.filter(left),shown=LAST.filter(left);
+  if(!IM.ext){alert("Расширение «Моя Библиотека» не отвечает. Обновите его до версии 1.5 (замените папку и нажмите «Обновить» в chrome://extensions), затем откройте библиотеку по адресу из настроек расширения.");return}
+  const f=IM.folder,left=o=>IM.res[o.i]!==1,all=R.filter(left),shown=LAST.filter(left);
   if(!all.length){alert("Для папки «"+f+"» все тайтлы уже помечены как ДОБАВЛЕН.");return}
   const head="Папка Senkuro: «"+f+"».\n";
   let opts_=[];   // [подпись, список]
@@ -193,7 +192,7 @@ function init(){
 }
 
 function impLabel(o){
-  const v=addedAny(o)?1:IM.res[o.i];
+  const v=IM.res[o.i];
   if(v===1)return '<div class="imp ok">ДОБАВЛЕН</div>';
   if(!v)return "";
   const w=esc(String(v).replace(/^~/,""));
