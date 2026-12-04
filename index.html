@@ -162,7 +162,7 @@ $("icancel").onclick=()=>$("dlg").close();
 $("igo").onclick=()=>{
   const f=($("idst").value==="__o"?$("ioth").value:$("idst").value).trim();
   if(!f){$("ist").textContent="Укажите название папки на Senkuro";return}
-  if(!document.documentElement.dataset.mlExt){$("ist").textContent="Расширение не найдено. Установите «Моя Библиотека» версии 1.8 и обновите страницу.";return}
+  if(!document.documentElement.dataset.mlExt){$("ist").textContent="Расширение не найдено. Установите актуальную версию «Моя Библиотека» (1.9) и обновите страницу.";return}
   const items=view().map(o=>({names:[o.n,o.e].filter(Boolean),f}));
   if(!items.length){$("ist").textContent="Нечего импортировать";return}
   if(!sfAll().includes(f))SF.push(f);
