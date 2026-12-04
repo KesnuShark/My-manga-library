@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta name="ml-library" content="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Моя библиотека манги</title>
 <style>
@@ -46,6 +47,16 @@ main{padding:14px;max-width:1300px;margin:0 auto}
 .pg{display:flex;justify-content:space-between;color:var(--mu);font-size:12px;margin-top:4px}
 #more{display:block;margin:22px auto;padding:10px 24px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);cursor:pointer}
 .empty{grid-column:1/-1;text-align:center;color:var(--mu);padding:60px 0}
+.imp{font-size:11px;font-weight:700;letter-spacing:.3px;margin-top:6px}
+.imp.ok{color:var(--ok)}.imp.no{color:var(--no)}
+.why{font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root{--no:#dc2626}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--no:#f87171}}
+:root[data-theme="dark"]{--no:#f87171}
+#improw{align-items:center}
+#improw select{flex:none;width:auto}
+#impst{font-size:12px;color:var(--mu);margin-top:6px}
+#impreset{margin-top:8px}
 </style>
 </head>
 <body>
@@ -54,10 +65,13 @@ main{padding:14px;max-width:1300px;margin:0 auto}
 <input id="q" type="search" placeholder="Поиск по названию, жанру, тегу…" autocomplete="off">
 <div class="row" id="types"></div>
 <div class="row"><select id="list"></select><select id="st"></select><select id="sort"></select></div>
+<div class="row" id="improw"><button class="chip" id="impbtn">⬇ Импорт закладок</button><select id="imp"></select></div>
+<div id="impst" hidden></div>
 <details><summary>Жанры и названия списков</summary>
 <div class="names"><label>Адрес картинок<input id="imgb" placeholder="https://remanga.org"></label></div>
 <div class="wrap" id="genres"></div>
 <div class="names" id="names"></div>
+<button class="chip" id="impreset">Сбросить пометки импорта</button>
 </details>
 </header>
 <main><div id="grid"></div><button id="more" hidden>Показать ещё</button></main>
@@ -73,10 +87,55 @@ const ST=["Не начато","В процессе","Дочитано"];
 const SORTS={upd:["Недавно читал",(a,b)=>b.u.localeCompare(a.u)],add:["Недавно добавлено",(a,b)=>b.a.localeCompare(a.a)],name:["По названию",(a,b)=>a.n.localeCompare(b.n,"ru")],rate:["По рейтингу",(a,b)=>b.r-a.r],prog:["Больше прочитано",(a,b)=>b.p-a.p],left:["Больше осталось",(a,b)=>(b.T-b.p)-(a.T-a.p)],total:["Больше глав",(a,b)=>b.T-a.T]};
 let N={};try{N=JSON.parse(localStorage.getItem("ln")||"{}")}catch(e){}
 let IMG="https://remanga.org";try{IMG=localStorage.getItem("img")||IMG}catch(e){}
-const S={q:"",types:new Set(),list:"",st:"",sort:"upd",genres:new Set(),shown:PAGE};
+const S={q:"",types:new Set(),list:"",st:"",sort:"upd",genres:new Set(),shown:PAGE,imp:""};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const count=(arr,f)=>{const m=new Map();arr.forEach(o=>{[].concat(f(o)).forEach(k=>m.set(k,(m.get(k)||0)+1))});return[...m].sort((a,b)=>b[1]-a[1])};
+
+// ---- импорт закладок на Senkuro (работает вместе с расширением «Моя Библиотека» v1.4+) ----
+const IM={res:{},run:null,folder:"",ext:false,key:""};
+try{IM.res=JSON.parse(localStorage.getItem("imp")||"{}");IM.folder=localStorage.getItem("impf")||""}catch(e){}
+const ims=o=>{const v=IM.res[o.i];return v===1?"1":v?"0":"-"};
+const mlPost=(type,o)=>window.postMessage({mlLib:1,type,...o},"*");
+const imAlive=()=>!!(IM.run&&IM.run.run&&Date.now()-IM.run.ts<90000);
+function impOpts(){
+  const c={"1":0,"0":0,"-":0};R.forEach(o=>c[ims(o)]++);
+  opts($("imp"),[["","Импорт: все"],["1","ДОБАВЛЕН · "+c["1"]],["0","НЕ ДОБАВЛЕН · "+c["0"]],["-","Не проверялись · "+c["-"]]],S.imp);
+}
+function impUi(){
+  const r=IM.run,al=imAlive(),b=$("impbtn");
+  b.textContent=al?"■ Остановить импорт":"⬇ Импорт закладок";b.classList.toggle("on",al);
+  let t="";
+  if(r){
+    if(al)t="Идёт импорт в «"+r.folder+"»: "+r.pos+" из "+r.total+". Не закрывайте вкладку Senkuro и держите её на экране.";
+    else if(r.run)t="Импорт прервался (вкладку Senkuro закрыли?). Нажмите «Импорт закладок» — продолжит с недобавленных.";
+    else if(r.msg)t=r.msg;
+  }
+  $("impst").textContent=t;$("impst").hidden=!t;
+}
+window.addEventListener("message",e=>{
+  const d=e.data;if(e.source!==window||!d||!d.mlExt)return;
+  if(d.type==="state"){
+    IM.ext=true;IM.run=d.run;if(d.folder)IM.folder=d.folder;
+    const res=d.res||{},k=JSON.stringify(res);
+    if(k!==IM.key){IM.key=k;IM.res=res;try{localStorage.setItem("imp",k);localStorage.setItem("impf",IM.folder)}catch(x){}impOpts();draw()}
+    impUi();
+  }else if(d.type==="reply"&&d.r&&!d.r.ok)alert("Расширение: "+d.r.err);
+});
+function impStart(){
+  if(imAlive()){mlPost("imp-stop");return}
+  if(!IM.ext){alert("Расширение «Моя Библиотека» не отвечает. Обновите его до версии 1.4 (замените папку и нажмите «Обновить» в chrome://extensions), затем откройте библиотеку по адресу из настроек расширения.");return}
+  let f=prompt("В какую папку закладок на Senkuro добавлять тайтлы?\nВведите её название точно как на сайте (например: Читаю).",IM.folder||"");
+  if(!f||!f.trim())return;f=f.trim();
+  if(IM.folder&&f!==IM.folder&&Object.keys(IM.res).length){
+    if(!confirm("Прошлый импорт был в папку «"+IM.folder+"». Сбросить старые пометки и начать заново?"))return;
+    mlPost("imp-reset");IM.res={};
+  }
+  const todo=R.filter(o=>IM.res[o.i]!==1);
+  if(!todo.length){alert("Все тайтлы уже помечены как ДОБАВЛЕН.");return}
+  if(!confirm("Будет обработано тайтлов: "+todo.length+" (уже добавленные пропускаются).\nОткроется Senkuro — оставьте эту вкладку открытой и на экране до конца импорта. Продолжить?"))return;
+  mlPost("imp-start",{folder:f,queue:todo.map(o=>({i:o.i,names:[o.n,o.e].filter(Boolean),v:typeof IM.res[o.i]==="string"&&IM.res[o.i][0]==="~"?1:0}))});
+}
 const lname=id=>N[id]||"Список "+id;
 
 function chips(el,items,set,after){
@@ -100,9 +159,22 @@ function init(){
   $("imgb").value=IMG;$("imgb").onchange=e=>{IMG=e.target.value.trim().replace(/\/$/,"")||"https://remanga.org";try{localStorage.setItem("img",IMG)}catch(x){}draw()};
   $("more").onclick=()=>{S.shown+=PAGE;draw()};
   $("grid").addEventListener("error",e=>{if(e.target.tagName==="IMG")e.target.remove()},true);
+  impOpts();impUi();
+  $("imp").onchange=e=>{S.imp=e.target.value;S.shown=PAGE;draw()};
+  $("impbtn").onclick=impStart;
+  $("impreset").onclick=()=>{if(!confirm("Сбросить все пометки ДОБАВЛЕН / НЕ ДОБАВЛЕН?"))return;mlPost("imp-reset");if(!IM.ext){IM.res={};IM.key="";try{localStorage.removeItem("imp")}catch(x){}impOpts();draw()}};
+  setInterval(impUi,5000);
+  mlPost("hello");
   draw();
 }
 
+function impLabel(o){
+  const v=IM.res[o.i];
+  if(v===1)return '<div class="imp ok">ДОБАВЛЕН</div>';
+  if(!v)return "";
+  const w=esc(String(v).replace(/^~/,""));
+  return '<div class="imp no">НЕ ДОБАВЛЕН</div><div class="why" title="'+w+'">'+w+'</div>';
+}
 function card(o){
   const pct=o.T>0?Math.min(100,Math.round(o.p/o.T*100)):0;
   const left=o.T>o.p?"ещё "+(o.T-o.p):(o.s===2?"дочитано":"");
@@ -110,14 +182,14 @@ function card(o){
   return `<a class="card" href="${sk(o)}" target="_blank" rel="noopener" title="${esc(lname(o.l))}">
 <div class="cv" style="background:hsl(${hue} 45% 38%)">${esc(o.n.trim().slice(0,1).toUpperCase())}<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${IMG}${esc(o.m)}">
 <span class="b t">${esc(o.t)}</span><span class="b r">★ ${o.r}</span>${o.x?'<span class="b l">Лицензия</span>':""}</div>
-<div class="in"><div class="nm">${esc(o.n)}</div><div class="en">${esc(o.e)}</div>
+<div class="in"><div class="nm">${esc(o.n)}</div><div class="en">${esc(o.e)}</div>${impLabel(o)}
 <div class="bar${o.s===2?" done":""}"><span style="width:${pct}%"></span></div>
 <div class="pg"><span>${o.p} / ${o.T||"?"} гл.</span><span>${left}</span></div></div></a>`;
 }
 
 function draw(){
   const q=S.q;
-  const res=R.filter(o=>(!q||o.h.includes(q))&&(!S.types.size||S.types.has(o.t))&&(!S.list||String(o.l)===S.list)&&(S.st===""||String(o.s)===S.st)&&[...S.genres].every(g=>o.G.includes(g))).sort(SORTS[S.sort][1]);
+  const res=R.filter(o=>(!q||o.h.includes(q))&&(!S.types.size||S.types.has(o.t))&&(!S.list||String(o.l)===S.list)&&(S.st===""||String(o.s)===S.st)&&(S.imp===""||ims(o)===S.imp)&&[...S.genres].every(g=>o.G.includes(g))).sort(SORTS[S.sort][1]);
   $("cnt").textContent=res.length===R.length?R.length+" тайтлов":res.length+" из "+R.length;
   $("grid").innerHTML=res.slice(0,S.shown).map(card).join("")||'<div class="empty">Ничего не найдено</div>';
   $("more").hidden=res.length<=S.shown;
