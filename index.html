@@ -50,6 +50,7 @@ main{padding:14px;max-width:1300px;margin:0 auto}
 dialog{border:1px solid var(--bd);border-radius:14px;background:var(--sf);color:var(--tx);padding:16px;width:min(420px,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{margin:0 0 6px;font-size:16px}
+#icnt{font-size:13px;color:var(--mu);margin-top:4px}
 dialog label{display:block;font-size:12px;color:var(--mu);margin-top:10px}
 dialog select,dialog input{width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
 .dbtn{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
@@ -71,8 +72,9 @@ dialog select,dialog input{width:100%;margin-top:4px;padding:8px 10px;border:1px
 </details>
 </header>
 <dialog id="dlg"><h2>Импорт закладок на Senkuro</h2>
-<label>Какую папку библиотеки импортировать<select id="isrc"></select></label>
-<label>В какую папку на Senkuro добавлять<input id="idst" autocomplete="off"></label>
+<div id="icnt"></div>
+<label>Папка на Senkuro<select id="idst"></select></label>
+<input id="ioth" placeholder="Название папки на Senkuro" autocomplete="off" hidden>
 <div id="ist"></div>
 <div class="dbtn"><button id="icancel" type="button">Закрыть</button><button id="igo" class="go" type="button">Начать</button></div></dialog>
 <main><div id="grid"></div><button id="more" hidden>Показать ещё</button></main>
@@ -131,9 +133,13 @@ function card(o){
 <div class="pg"><span>${o.p} / ${o.T||"?"} гл.</span><span>${left}</span></div></div></a>`;
 }
 
+function view(){
+  const q=S.q;
+  return R.filter(o=>(!q||o.h.includes(q))&&(!S.types.size||S.types.has(o.t))&&(!S.list||String(o.l)===S.list)&&(S.st===""||String(o.s)===S.st)&&[...S.genres].every(g=>o.G.includes(g))).sort(SORTS[S.sort][1]);
+}
 function draw(){
   const q=S.q;
-  const res=R.filter(o=>(!q||o.h.includes(q))&&(!S.types.size||S.types.has(o.t))&&(!S.list||String(o.l)===S.list)&&(S.st===""||String(o.s)===S.st)&&[...S.genres].every(g=>o.G.includes(g))).sort(SORTS[S.sort][1]);
+  const res=view();
   $("cnt").textContent=res.length===R.length?R.length+" тайтлов":res.length+" из "+R.length;
   $("grid").innerHTML=res.slice(0,S.shown).map(card).join("")||'<div class="empty">Ничего не найдено</div>';
   $("more").hidden=res.length<=S.shown;
@@ -141,16 +147,26 @@ function draw(){
 }
 init();
 
-function impSrc(){const v=$("isrc").value;$("idst").disabled=v==="";$("idst").value=v===""?"":lname(v);$("idst").placeholder=v===""?"берётся название каждой папки":"Название папки на Senkuro"}
-$("imp").onclick=()=>{opts($("isrc"),[["","Все папки"],...count(R,o=>o.l).map(([id,n])=>[String(id),lname(id)+" · "+n])],$("isrc").value||"");impSrc();$("ist").textContent="";$("dlg").showModal()};
-$("isrc").onchange=impSrc;
+const SF0=["Читать","Брошено","Манхва LVL 1","Манхва LVL 2"];
+let SF=[],SL="";try{SF=JSON.parse(localStorage.getItem("sf")||"[]");SL=localStorage.getItem("sl")||""}catch(e){}
+const sfAll=()=>[...new Set([...SF0,...SF])];
+$("imp").onclick=()=>{
+  if(SL&&!sfAll().includes(SL))SF.push(SL);
+  opts($("idst"),[...sfAll().map(x=>[x,x]),["__o","Другая папка…"]],SL||sfAll()[0]);
+  $("ioth").hidden=true;$("ist").textContent="";
+  $("icnt").textContent="Все тайтлы импорта попадут в одну выбранную папку. Будет импортировано: "+view().length+" (учитываются поиск и фильтры сверху).";
+  $("dlg").showModal();
+};
+$("idst").onchange=()=>{$("ioth").hidden=$("idst").value!=="__o";if(!$("ioth").hidden)$("ioth").focus()};
 $("icancel").onclick=()=>$("dlg").close();
 $("igo").onclick=()=>{
-  const v=$("isrc").value,f=$("idst").value.trim();
-  if(v!==""&&!f){$("ist").textContent="Укажите название папки на Senkuro";return}
+  const f=($("idst").value==="__o"?$("ioth").value:$("idst").value).trim();
+  if(!f){$("ist").textContent="Укажите название папки на Senkuro";return}
   if(!document.documentElement.dataset.mlExt){$("ist").textContent="Расширение не найдено. Установите «Моя Библиотека» версии 1.8 и обновите страницу.";return}
-  const items=R.filter(o=>v===""||String(o.l)===v).map(o=>({names:[o.n,o.e].filter(Boolean),f:v===""?lname(o.l):f}));
-  if(!items.length){$("ist").textContent="В этой папке нет тайтлов";return}
+  const items=view().map(o=>({names:[o.n,o.e].filter(Boolean),f}));
+  if(!items.length){$("ist").textContent="Нечего импортировать";return}
+  if(!sfAll().includes(f))SF.push(f);
+  try{localStorage.setItem("sf",JSON.stringify(SF));localStorage.setItem("sl",f)}catch(x){}
   $("ist").textContent="Запускаю…";
   window.postMessage({ml:"import",job:{items}},"*");
 };
