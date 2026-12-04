@@ -168,7 +168,7 @@ $("igo").onclick=()=>{
   if(!sfAll().includes(f))SF.push(f);
   try{localStorage.setItem("sf",JSON.stringify(SF));localStorage.setItem("sl",f)}catch(x){}
   $("ist").textContent="Запускаю…";
-  window.postMessage({ml:"import",job:{items}},"*");
+  window.postMessage({ml:"import",job:{items,folders:sfAll()}},"*");
 };
 window.addEventListener("message",e=>{const d=e.data;if(e.source!==window||!d||d.ml!=="import-ack")return;$("ist").textContent=d.ok?"Импорт запущен на вкладке Senkuro — не закрывайте её.":"Ошибка: "+(d.err||"нет ответа");if(d.ok)setTimeout(()=>$("dlg").close(),2500)});
 </script>
