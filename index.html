@@ -28,7 +28,7 @@ main{max-width:1400px;margin:auto;padding:20px;display:grid;grid-template-column
 .empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:60px}
 @media(max-width:500px){main{grid-template-columns:repeat(2,1fr);gap:12px;padding:14px}}
 </style></head><body>
-<header><h1>Моя библиотека</h1><div class="sub" id="sub"></div></header>
+<header><h1>Моя библиотека</h1><div class="sub" id="sub"></div><div class="sub"><input id="px" placeholder="Адрес прокси для числа глав (необязательно)" style="width:100%;max-width:460px;font-size:13px;padding:8px 12px"></div></header>
 <div class="bar"><div><input id="q" type="search" placeholder="Поиск по названию…"><select id="s">
 <option value="u">Недавно читал</option><option value="r">По рейтингу</option><option value="p">По прогрессу</option><option value="n">По алфавиту</option></select></div>
 </div>
@@ -41,7 +41,10 @@ const T={};D.forEach(x=>T[x.d]=x.t);
 const ld=d=>{try{return +localStorage.getItem("mx:"+d)||0}catch(e){return 0}};
 const mx=x=>ld(x.d)||x.t;
 const Q=[];let run=0;
-async function getMax(d){for(const u of ["https://api.remanga.org/api/v2/titles/"+d+"/","https://api.remanga.org/api/titles/"+d+"/"]){try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json(),c=j.meta||j.content||j,n=c.count_chapters??c.chapters_count??c.chapters;if(+n>0)return +n}catch(e){}}return 0}
+let PX="";try{PX=localStorage.getItem("px")||""}catch(e){}
+$("px").value=PX;$("px").onchange=e=>{try{localStorage.setItem("px",e.target.value.trim())}catch(x){}location.reload()};
+async function getMax(d){if(PX){try{const r=await fetch(PX+(PX.includes("?")?"&":"?")+"d="+encodeURIComponent(d));const j=await r.json();return +j.n>0?+j.n:0}catch(e){return 0}}
+for(const u of ["https://api.remanga.org/api/v2/titles/"+d+"/","https://api.remanga.org/api/titles/"+d+"/"]){try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json(),c=j.meta||j.content||j,n=c.count_chapters??c.chapters_count??c.chapters;if(+n>0)return +n}catch(e){}}return 0}
 function pump(){while(run<4&&Q.length){const el=Q.shift();run++;getMax(el.dataset.d).then(n=>{if(n){try{localStorage.setItem("mx:"+el.dataset.d,n)}catch(e){}const p=+el.dataset.p;el.querySelector(".ch").textContent="Гл. "+p+"/"+n;el.querySelector(".pb").style.width=Math.min(100,p/n*100)+"%"}}).finally(()=>{run--;pump()})}}
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);if(!ld(e.target.dataset.d)){Q.push(e.target);pump()}}}),{rootMargin:"200px"});
 function card(x){const t=x.t?Math.min(100,x.p/x.t*100):0;const ini=x.n[0]||"?";
